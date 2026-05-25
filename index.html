@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CSV Editor - MiMo Data Suite</title>
+    <style>
+        :root {
+            --primary: #22c55e;
+            --primary-dark: #16a34a;
+            --primary-light: #dcfce7;
+            --bg: #ffffff;
+            --surface: #f8fafc;
+            --text: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --shadow: 0 1px 3px rgba(0,0,0,0.1);
+            --shadow-lg: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--surface);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 1.5rem 2rem;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .header h1 {
+            font-size: 1.75rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 0.95rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 0.625rem 1.25rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+            box-shadow: var(--shadow);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--surface);
+            border-color: var(--primary);
+        }
+
+        .search-box {
+            flex: 1;
+            min-width: 200px;
+            max-width: 300px;
+            position: relative;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 0.625rem 1rem 0.625rem 2.5rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+
+        .search-box input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.1);
+        }
+
+        .search-box::before {
+            content: "🔍";
+            position: absolute;
+            left: 0.875rem;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.875rem;
+            opacity: 0.5;
+        }
+
+        .stats {
+            background: white;
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            margin-bottom: 1.5rem;
+            display: flex;
+            gap: 2rem;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .spreadsheet-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+        }
+
+        .spreadsheet {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .spreadsheet th {
+            background: var(--primary-light);
+            color: var(--primary-dark);
+            font-weight: 600;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 2px solid var(--primary);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .spreadsheet td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.875rem;
+            min-width: 120px;
+        }
+
+        .spreadsheet tr:hover {
+            background: var(--surface);
+        }
+
+        .spreadsheet tr.selected {
+            background: var(--primary-light);
+        }
+
+        .cell-input {
+            width: 100%;
+            border: none;
+            background: transparent;
+            font-size: inherit;
+            font-family: inherit;
+            color: inherit;
+            padding: 0;
+        }
+
+        .cell-input:focus {
+            outline: none;
+            background: white;
+            box-shadow: inset 0 0 0 2px var(--primary);
+            border-radius: 4px;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            border-top: 1px solid var(--border);
+            background: var(--surface);
+        }
+
+        .pagination-info {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+
+        .pagination-controls {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .page-btn {
+            padding: 0.5rem 0.75rem;
+            border: 1px solid var(--border);
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+
+        .page-btn:hover:not(:disabled) {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .page-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .page-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 2rem;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .modal-header {
+            margin-bottom: 1.5rem;
+        }
+
+        .modal-header h2 {
+            font-size: 1.25rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .modal-header p {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-family: inherit;
+        }
+
+        .form-group textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 0.75rem;
+            justify-content: flex-end;
+            margin-top: 1.5rem;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: var(--text);
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            box-shadow: var(--shadow-lg);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 1001;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-muted);
+        }
+
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.3;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+
+            .toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .search-box {
+                max-width: none;
+            }
+
+            .stats {
+                flex-wrap: wrap;
+                gap: 1rem;
+            }
+
+            .stat-item {
+                flex: 1;
+                min-width: 100px;
+            }
+
+            .spreadsheet-container {
+                overflow-x: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>📊 CSV Editor</h1>
+        <p>Edit, filter, and transform your CSV data with ease</p>
+    </header>
+
+    <main class="container">
+        <div class="toolbar">
+            <button class="btn btn-primary" onclick="showImportModal()">
+                📥 Import CSV
+            </button>
+            <button class="btn btn-secondary" onclick="exportCSV()">
+                📤 Export CSV
+            </button>
+            <button class="btn btn-secondary" onclick="addRow()">
+                ➕ Add Row
+            </button>
+            <button class="btn btn-secondary" onclick="addColumn()">
+                ➕ Add Column
+            </button>
+            <button class="btn btn-secondary" onclick="clearData()">
+                🗑️ Clear
+            </button>
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search data..." oninput="filterData()">
+            </div>
+        </div>
+
+        <div class="stats">
+            <div class="stat-item">
+                <span class="stat-value" id="rowCount">0</span>
+                <span class="stat-label">Rows</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" id="colCount">0</span>
+                <span class="stat-label">Columns</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-value" id="selectedCount">0</span>
+                <span class="stat-label">Selected</span>
+            </div>
+        </div>
+
+        <div class="spreadsheet-container">
+            <table class="spreadsheet" id="spreadsheet">
+                <thead>
+                    <tr id="headerRow">
+                        <th style="width: 50px">#</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                </tbody>
+            </table>
+
+            <div class="empty-state" id="emptyState">
+                <div class="empty-state-icon">📋</div>
+                <h3>No Data Yet</h3>
+                <p>Import a CSV file or add rows manually to get started</p>
+            </div>
+
+            <div class="pagination" id="pagination">
+                <div class="pagination-info" id="paginationInfo">
+                    Showing 1-10 of 0 rows
+                </div>
+                <div class="pagination-controls">
+                    <button class="page-btn" onclick="prevPage()" id="prevBtn">←</button>
+                    <span id="pageNumbers"></span>
+                    <button class="page-btn" onclick="nextPage()" id="nextBtn">→</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Import Modal -->
+    <div class="modal" id="importModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Import CSV Data</h2>
+                <p>Paste your CSV data below or upload a file</p>
+            </div>
+            <div class="form-group">
+                <label>CSV Content</label>
+                <textarea id="csvInput" placeholder="name,email,age
+John Doe,john@example.com,30
+Jane Smith,jane@example.com,25"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Or choose a file</label>
+                <input type="file" id="fileInput" accept=".csv,.txt" onchange="handleFileUpload(event)">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="importCSV()">Import</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // State
+        let data = [];
+        let headers = [];
+        let currentPage = 1;
+        let rowsPerPage = 10;
+        let selectedRows = new Set();
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            // Load sample data
+            loadSampleData();
+        });
+
+        function loadSampleData() {
+            const sampleCSV = `name,email,department,salary,start_date,status
+Alice Johnson,alice@techcorp.com,Engineering,95000,2022-03-15,Active
+Bob Smith,bob@techcorp.com,Marketing,72000,2021-07-20,Active
+Carol Williams,carol@techcorp.com,Engineering,105000,2020-11-08,Active
+David Brown,david@techcorp.com,Sales,68000,2023-01-10,Active
+Eva Martinez,eva@techcorp.com,HR,75000,2022-09-01,Active
+Frank Lee,frank@techcorp.com,Engineering,98000,2021-04-22,Active
+Grace Chen,grace@techcorp.com,Marketing,82000,2020-06-15,Active
+Henry Wilson,henry@techcorp.com,Sales,71000,2023-03-05,Active
+Ivy Taylor,ivy@techcorp.com,Engineering,112000,2019-12-01,Active
+Jack Anderson,jack@techcorp.com,HR,69000,2022-07-18,Active
+Karen Thomas,karen@techcorp.com,Marketing,78000,2021-02-28,Active
+Leo Jackson,leo@techcorp.com,Sales,65000,2023-05-20,Active
+Mia White,mia@techcorp.com,Engineering,92000,2022-11-11,Active
+Noah Harris,noah@techcorp.com,Marketing,81000,2020-08-30,Active
+Olivia Martin,olivia@techcorp.com,HR,73000,2021-10-14,Active`;
+            
+            parseCSV(sampleCSV);
+        }
+
+        function parseCSV(csvText) {
+            const lines = csvText.trim().split('\n');
+            if (lines.length === 0) return;
+
+            headers = lines[0].split(',').map(h => h.trim());
+            data = lines.slice(1).map(line => {
+                const values = line.split(',').map(v => v.trim());
+                const row = {};
+                headers.forEach((header, index) => {
+                    row[header] = values[index] || '';
+                });
+                return row;
+            });
+
+            currentPage = 1;
+            renderTable();
+            updateStats();
+        }
+
+        function renderTable() {
+            const headerRow = document.getElementById('headerRow');
+            const tableBody = document.getElementById('tableBody');
+            const emptyState = document.getElementById('emptyState');
+            const pagination = document.getElementById('pagination');
+
+            // Clear existing
+            headerRow.innerHTML = '<th style="width: 50px">#</th>';
+            tableBody.innerHTML = '';
+
+            if (data.length === 0) {
+                emptyState.style.display = 'block';
+                pagination.style.display = 'none';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            pagination.style.display = 'flex';
+
+            // Render headers
+            headers.forEach(header => {
+                const th = document.createElement('th');
+                th.textContent = header;
+                th.style.cursor = 'pointer';
+                th.onclick = () => sortByColumn(header);
+                headerRow.appendChild(th);
+            });
+
+            // Calculate pagination
+            const startIndex = (currentPage - 1) * rowsPerPage;
+            const endIndex = Math.min(startIndex + rowsPerPage, data.length);
+            const pageData = data.slice(startIndex, endIndex);
+
+            // Render rows
+            pageData.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                tr.dataset.index = startIndex + index;
+                tr.onclick = (e) => {
+                    if (e.target.tagName !== 'INPUT') {
+                        toggleRowSelection(startIndex + index);
+                    }
+                };
+
+                // Row number
+                const numTd = document.createElement('td');
+                numTd.textContent = startIndex + index + 1;
+                numTd.style.fontWeight = '600';
+                numTd.style.color = 'var(--text-muted)';
+                tr.appendChild(numTd);
+
+                // Data cells
+                headers.forEach(header => {
+                    const td = document.createElement('td');
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.className = 'cell-input';
+                    input.value = row[header] || '';
+                    input.onchange = (e) => {
+                        data[startIndex + index][header] = e.target.value;
+                    };
+                    input.onclick = (e) => e.stopPropagation();
+                    td.appendChild(input);
+                    tr.appendChild(td);
+                });
+
+                if (selectedRows.has(startIndex + index)) {
+                    tr.classList.add('selected');
+                }
+
+                tableBody.appendChild(tr);
+            });
+
+            updatePagination();
+        }
+
+        function updateStats() {
+            document.getElementById('rowCount').textContent = data.length;
+            document.getElementById('colCount').textContent = headers.length;
+            document.getElementById('selectedCount').textContent = selectedRows.size;
+        }
+
+        function updatePagination() {
+            const totalPages = Math.ceil(data.length / rowsPerPage);
+            const startRow = (currentPage - 1) * rowsPerPage + 1;
+            const endRow = Math.min(currentPage * rowsPerPage, data.length);
+
+            document.getElementById('paginationInfo').textContent = 
+                `Showing ${startRow}-${endRow} of ${data.length} rows`;
+
+            document.getElementById('prevBtn').disabled = currentPage === 1;
+            document.getElementById('nextBtn').disabled = currentPage === totalPages || totalPages === 0;
+
+            // Page numbers
+            const pageNumbers = document.getElementById('pageNumbers');
+            pageNumbers.innerHTML = '';
+            
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement('button');
+                btn.className = `page-btn ${i === currentPage ? 'active' : ''}`;
+                btn.textContent = i;
+                btn.onclick = () => goToPage(i);
+                pageNumbers.appendChild(btn);
+            }
+        }
+
+        function goToPage(page) {
+            currentPage = page;
+            renderTable();
+        }
+
+        function prevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                renderTable();
+            }
+        }
+
+        function nextPage() {
+            const totalPages = Math.ceil(data.length / rowsPerPage);
+            if (currentPage < totalPages) {
+                currentPage++;
+                renderTable();
+            }
+        }
+
+        function toggleRowSelection(index) {
+            if (selectedRows.has(index)) {
+                selectedRows.delete(index);
+            } else {
+                selectedRows.add(index);
+            }
+            renderTable();
+            updateStats();
+        }
+
+        function sortByColumn(header) {
+            data.sort((a, b) => {
+                const aVal = a[header] || '';
+                const bVal = b[header] || '';
+                return aVal.localeCompare(bVal);
+            });
+            renderTable();
+        }
+
+        function filterData() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            
+            if (!searchTerm) {
+                renderTable();
+                return;
+            }
+
+            const filtered = data.filter(row => {
+                return Object.values(row).some(value => 
+                    value.toString().toLowerCase().includes(searchTerm)
+                );
+            });
+
+            // Temporarily replace data for display
+            const originalData = [...data];
+            data = filtered;
+            renderTable();
+            data = originalData;
+        }
+
+        function showImportModal() {
+            document.getElementById('importModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('importModal').classList.remove('active');
+            document.getElementById('csvInput').value = '';
+            document.getElementById('fileInput').value = '';
+        }
+
+        function importCSV() {
+            const csvText = document.getElementById('csvInput').value;
+            if (csvText.trim()) {
+                parseCSV(csvText);
+                closeModal();
+                showToast('CSV imported successfully!');
+            }
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    document.getElementById('csvInput').value = e.target.result;
+                };
+                reader.readAsText(file);
+            }
+        }
+
+        function exportCSV() {
+            if (data.length === 0) {
+                showToast('No data to export');
+                return;
+            }
+
+            const csvContent = [
+                headers.join(','),
+                ...data.map(row => headers.map(h => row[h] || '').join(','))
+            ].join('\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'export.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('CSV exported successfully!');
+        }
+
+        function addRow() {
+            if (headers.length === 0) {
+                showToast('Add columns first');
+                return;
+            }
+
+            const newRow = {};
+            headers.forEach(header => {
+                newRow[header] = '';
+            });
+            data.push(newRow);
+            currentPage = Math.ceil(data.length / rowsPerPage);
+            renderTable();
+            updateStats();
+            showToast('New row added');
+        }
+
+        function addColumn() {
+            const columnName = prompt('Enter column name:');
+            if (columnName && columnName.trim()) {
+                const trimmedName = columnName.trim();
+                if (!headers.includes(trimmedName)) {
+                    headers.push(trimmedName);
+                    data.forEach(row => {
+                        row[trimmedName] = '';
+                    });
+                    renderTable();
+                    updateStats();
+                    showToast(`Column "${trimmedName}" added`);
+                } else {
+                    showToast('Column already exists');
+                }
+            }
+        }
+
+        function clearData() {
+            if (confirm('Are you sure you want to clear all data?')) {
+                data = [];
+                headers = [];
+                selectedRows.clear();
+                currentPage = 1;
+                renderTable();
+                updateStats();
+                showToast('Data cleared');
+            }
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // Close modal on outside click
+        document.getElementById('importModal').addEventListener('click', (e) => {
+            if (e.target.classList.contains('modal')) {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>
